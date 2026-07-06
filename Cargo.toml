@@ -1,0 +1,31 @@
+[package]
+name = "cargo-wasmi-cfg-policy"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.86"
+authors = ["Robin Freyler <robin.freyler@gmail.com>"]
+license = "MIT OR Apache-2.0"
+description = "Cargo subcommand that verifies wasmi's opt-level dependent cfgs only steer optimizer hints and never change compiled code."
+repository = "https://github.com/wasmi-labs/cargo-wasmi-cfg-policy"
+readme = "README.md"
+keywords = ["wasm", "wasmi", "cargo", "cfg", "lint"]
+categories = ["development-tools", "development-tools::cargo-plugins"]
+exclude = ["tests/fixtures"]
+
+[lib]
+name = "cargo_wasmi_cfg_policy"
+path = "src/lib.rs"
+
+[[bin]]
+name = "cargo-wasmi-cfg-policy"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+prettyplease = "0.2"
+similar = "2"
+syn = { version = "2", features = ["full", "parsing", "visit-mut", "extra-traits"] }
+
+[dev-dependencies]
+quote = "1"
