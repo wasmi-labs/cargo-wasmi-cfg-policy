@@ -7,6 +7,16 @@ pub fn add(a: u32, b: u32) -> u32 {
     a.wrapping_add(b)
 }
 
+/// Regression guard: `offset_of!` expands to the compiler-internal
+/// `builtin # offset_of(Fields, b)`, which the printer must be able to render.
+#[repr(C)]
+pub struct Fields {
+    pub a: u32,
+    pub b: u64,
+}
+
+pub const OFFSET_OF_B: usize = core::mem::offset_of!(Fields, b);
+
 pub struct Calc;
 
 impl Calc {
