@@ -23,7 +23,9 @@ path = "src/main.rs"
 [dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
-prettyplease = "0.2"
+# `verbatim` is required: without it `prettyplease` panics on the compiler-internal
+# expansions that `-Zunpretty=expanded` emits, e.g. `builtin # offset_of(T, f)`.
+prettyplease = { version = "0.2", features = ["verbatim"] }
 similar = "2"
 syn = { version = "2", features = ["full", "parsing", "visit-mut", "extra-traits"] }
 
