@@ -14,6 +14,12 @@ use similar::TextDiff;
 ///
 /// Fails with a tool error if the expanded output does not parse as valid Rust
 /// (it should always parse, since it is fully macro-expanded).
+///
+/// # Note
+///
+/// `syn` parks compiler-internal syntax such as `builtin # offset_of(T, f)` (the expansion of
+/// `offset_of!`) or `become` in `Expr::Verbatim`. Printing those requires `prettyplease`'s
+/// `verbatim` feature; without it `unparse` panics.
 pub fn canonicalize(expanded: &str, policy: &Policy) -> Result<String> {
     let mut file = syn::parse_file(expanded)
         .context("failed to parse macro-expanded output as Rust (this is a tool bug)")?;
