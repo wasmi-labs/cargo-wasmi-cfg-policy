@@ -8,7 +8,8 @@ pub fn add(a: u32, b: u32) -> u32 {
 }
 
 /// Regression guard: `offset_of!` expands to the compiler-internal
-/// `builtin # offset_of(Fields, b)`, which the printer must be able to render.
+/// `builtin # offset_of(Fields, b)` (or `k#offset_of(Fields, b)` on newer nightlies),
+/// which the parser and printer must be able to handle.
 #[repr(C)]
 pub struct Fields {
     pub a: u32,

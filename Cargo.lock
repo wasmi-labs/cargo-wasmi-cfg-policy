@@ -65,6 +65,7 @@ dependencies = [
  "anyhow",
  "clap",
  "prettyplease",
+ "proc-macro2",
  "quote",
  "similar",
  "syn",
