@@ -7,6 +7,7 @@
 
 use crate::{cli::Policy, normalize};
 use anyhow::{Context, Result};
+use proc_macro2::{Group, Ident, Punct, Spacing, TokenStream, TokenTree};
 use similar::TextDiff;
 
 /// Parses `expanded`, strips the permitted hint attributes, and re-renders it to
@@ -20,11 +21,68 @@ use similar::TextDiff;
 /// `syn` parks compiler-internal syntax such as `builtin # offset_of(T, f)` (the expansion of
 /// `offset_of!`) or `become` in `Expr::Verbatim`. Printing those requires `prettyplease`'s
 /// `verbatim` feature; without it `unparse` panics.
+///
+/// Newer nightlies print `builtin # offset_of(T, f)` as `k#offset_of(T, f)` instead, which
+/// `syn` cannot parse. See `respell_keyword_prefix`.
 pub fn canonicalize(expanded: &str, policy: &Policy) -> Result<String> {
-    let mut file = syn::parse_file(expanded)
+    let tokens: TokenStream = expanded
+        .parse()
+        .map_err(|error| anyhow::anyhow!("{error}"))
+        .context("failed to tokenize macro-expanded output (this is a tool bug)")?;
+    let mut file = syn::parse2::<syn::File>(respell_keyword_prefix(tokens))
         .context("failed to parse macro-expanded output as Rust (this is a tool bug)")?;
     normalize::normalize(&mut file, policy);
     Ok(prettyplease::unparse(&file))
+}
+
+/// Rewrites every `k#name` in `tokens` to `builtin # name`, recursing into groups.
+///
+/// Newer nightlies print compiler-internal keywords with the `k#` prefix, e.g. `offset_of!`
+/// expands to `k#offset_of(T, f)`. `syn` rejects that but parses the older `builtin # name`
+/// spelling into `Expr::Verbatim`.
+///
+/// # Note
+///
+/// The rewrite is applied identically to every regime, so it can never introduce or hide a
+/// difference between them. Within `macro_rules!` bodies `syn` keeps tokens opaque, so a
+/// coincidental `k # name` there is harmless.
+///
+/// # TODO
+///
+/// Remove this workaround (and the direct `proc-macro2` dependency) once a released `syn`
+/// parses `k#` itself:
+///
+/// - `k#` was introduced by <https://github.com/rust-lang/rust/pull/162232>.
+/// - `syn` support is pending in <https://github.com/dtolnay/syn/pull/2092>.
+fn respell_keyword_prefix(tokens: TokenStream) -> TokenStream {
+    let mut output = Vec::new();
+    let mut tokens = tokens.into_iter().peekable();
+    while let Some(token) = tokens.next() {
+        match token {
+            TokenTree::Ident(ident) if ident == "k" => {
+                let is_prefix = matches!(tokens.peek(), Some(TokenTree::Punct(punct)) if punct.as_char() == '#');
+                if !is_prefix {
+                    output.push(TokenTree::Ident(ident));
+                    continue;
+                }
+                let hash = tokens.next().expect("peeked `#` token");
+                if !matches!(tokens.peek(), Some(TokenTree::Ident(_))) {
+                    output.extend([TokenTree::Ident(ident), hash]);
+                    continue;
+                }
+                output.push(TokenTree::Ident(Ident::new("builtin", ident.span())));
+                output.push(TokenTree::Punct(Punct::new('#', Spacing::Alone)));
+            }
+            TokenTree::Group(group) => {
+                let mut respelled =
+                    Group::new(group.delimiter(), respell_keyword_prefix(group.stream()));
+                respelled.set_span(group.span());
+                output.push(TokenTree::Group(respelled));
+            }
+            token => output.push(token),
+        }
+    }
+    output.into_iter().collect()
 }
 
 /// Renders a unified diff between the `baseline` and `regime` canonical forms.
@@ -56,6 +114,16 @@ mod tests {
         let baseline = canonicalize("fn a() {}", &policy).unwrap();
         let with_hint = canonicalize("#[inline(always)]\nfn a() {}", &policy).unwrap();
         assert_eq!(baseline, with_hint);
+    }
+
+    #[test]
+    fn keyword_prefix_matches_builtin_spelling() {
+        let policy = default_policy();
+        let builtin = canonicalize("const X: usize = builtin # offset_of(A, b);", &policy).unwrap();
+        let prefixed =
+            canonicalize("const X: usize = const { k#offset_of(A, b) };", &policy).unwrap();
+        assert!(prefixed.contains("builtin # offset_of(A, b)"), "{prefixed}");
+        assert!(builtin.contains("builtin # offset_of(A, b)"), "{builtin}");
     }
 
     #[test]

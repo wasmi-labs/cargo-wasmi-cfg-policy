@@ -26,6 +26,9 @@ clap = { version = "4", features = ["derive"] }
 # `verbatim` is required: without it `prettyplease` panics on the compiler-internal
 # expansions that `-Zunpretty=expanded` emits, e.g. `builtin # offset_of(T, f)`.
 prettyplease = { version = "0.2", features = ["verbatim"] }
+# TODO: only needed for the `k#` workaround in `compare::respell_keyword_prefix`.
+#       Remove once `syn` parses `k#`: https://github.com/dtolnay/syn/pull/2092
+proc-macro2 = "1"
 similar = "2"
 syn = { version = "2", features = ["full", "parsing", "visit-mut", "extra-traits"] }
 
